@@ -176,25 +176,100 @@ $("#send").onsubmit=async e=>{e.preventDefault();let text=$("#txt").value.trim()
 $("#txt").onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey&&matchMedia("(hover:hover)").matches){e.preventDefault();$("#send").requestSubmit()}};
 const CTR={"7":"🇷🇺 Россия","380":"🇺🇦 Украина","375":"🇧🇾 Беларусь","77":"🇰🇿 Казахстан","57":"🇨🇴 Колумбия","1":"🇺🇸 США","49":"🇩🇪 Германия","44":"🇬🇧 Великобритания","90":"🇹🇷 Турция","48":"🇵🇱 Польша","995":"🇬🇪 Грузия","374":"🇦🇲 Армения","998":"🇺🇿 Узбекистан","971":"🇦🇪 ОАЭ"};
 const ask=o=>new Promise(res=>{$("#em").textContent=o.em;$("#lh").textContent=o.h;$("#lt").textContent=o.t;$("#err").textContent="";const i=$("#li"),b=$("#lb"),ph=!!o.phone;$("#fl").hidden=$("#lb").hidden=false;$("#cr").hidden=!ph;$("#pre").hidden=!ph;i.type=o.secret?"password":ph?"tel":"text";i.placeholder=o.ph||"";i.value="";b.className="";i.focus();const check=()=>{const v=i.value.trim();b.classList.toggle("ready",ph?v.replace(/\D/g,"").length>=7:v.length>0);if(ph){const d=v.replace(/\D/g,"");const k=[3,2,1].map(n=>d.slice(0,n)).find(x=>CTR[x]);$("#cr").textContent=k?CTR[k]:"Введите номер с кодом страны"}};i.oninput=check;check();const go=e=>{e?.preventDefault();const v=i.value.trim();if(!b.classList.contains("ready"))return;$("#fl").hidden=b.hidden=$("#cr").hidden=true;$("#lt").textContent="Проверяем…";res(ph?"+"+v.replace(/\D/g,""):v)};b.onclick=go;i.onkeydown=e=>{if(e.key==="Enter")go(e)}});
-let used=-1;
-(async()=>{
-try{
-// ПРИНУДИТЕЛЬНАЯ ПРОВЕРКА КЛЮЧЕЙ ПЕРЕД ВСЕМ
-let cfg=null;
-try{cfg=JSON.parse(ls.get("mg_cfg")||"null")}catch{}
-if(!cfg||!cfg.apiId||!cfg.apiHash){
-  const id=await ask({em:"🔑",h:"API ID",t:"Введите api_id с my.telegram.org (только цифры).",ph:"12345678"});
-  const hash=await ask({em:"🔐",h:"API HASH",t:"Введите api_hash с my.telegram.org (буквы и цифры).",ph:"0123456789abcdef0123456789abcdef"});
-  cfg={apiId:+id,apiHash:hash};ls.set("mg_cfg",JSON.stringify(cfg));
-}
-if(!window.telegram)throw new Error("Не найден telegram.js.");const{TelegramClient,Api:TG,sessions}=window.telegram;const{StringSession}=sessions;Api=TG;
-client=new TelegramClient(new StringSession(ls.get("mg_session")||""),cfg.apiId,cfg.apiHash,{connectionRetries:3,useWSS:true});await client.connect();
-await client.start({phoneNumber:()=>ask({em:"☎️",h:"Телефон",t:"Введите номер телефона.",phone:true,ph:"300 123 4567"}),phoneCode:()=>ask({em:"💬",h:"Код",t:"Код отправлен в Telegram или SMS.",ph:"Код"}),password:()=>ask({em:"🔐",h:"Пароль",t:"Аккаунт защищён паролем.",secret:true,ph:"Пароль"}),onError:e=>{$("#err").textContent=e.message||String(e)}});
-ls.set("mg_session",client.session.save());me=await client.getMe();$("#app").style.display="block";$("#login").classList.add("out");setTimeout(()=>$("#login").remove(),500);$("#tsa").replaceChildren(avatar({id:me.id,title:me.firstName||"Я",entity:me},26));apply();go("chats");dialogs=await client.getDialogs({limit:80});renderChats();
-const pid=p=>!p?"":p.className==="PeerUser"?String(p.userId):p.className==="PeerChat"?"-"+p.chatId:"-100"+p.channelId;
-const fromRaw=async(x,d)=>{let sender="";if(!d.isUser&&x.fromId)try{const u=await client.getEntity(x.fromId);sender=u.firstName||u.title||""}catch{}return{id:x.id,chat:String(d.id),text:x.message||"",ph:x.media?.className==="MessageMediaPhoto"?"🖼 Фото":x.media?"📎 Вложение":"",out:!!x.out,date:x.date,sender,edits:[]}};
-client.addEventHandler(async u=>{try{const k=u.className;if(k==="UpdateNewMessage"||k==="UpdateNewChannelMessage"){const m=u.message;if(!m||m.className!=="Message")return;let d=dialogs.find(x=>String(x.id)===pid(m.peerId));if(!d){dialogs=await client.getDialogs({limit:80});d=dialogs.find(x=>String(x.id)===pid(m.peerId));if(!d)return}const e=await fromRaw(m,d);seen.set(e.id,e);d.message=m;dialogs=[d,...dialogs.filter(x=>x!==d)];if(cur===d){msgs.push(e);fresh=e;render();if(!S.noRead&&!m.out)client.markAsRead(d.entity).catch(()=>{})}else if(!m.out)d.unreadCount=(d.unreadCount||0)+1;renderChats();emit("message",m,d)}else if(k==="UpdateDeleteMessages"||k==="UpdateDeleteChannelMessages"){const cid=k==="UpdateDeleteChannelMessages"?"-100"+u.channelId:null;(u.messages||[]).forEach(id=>{const m=seen.get(id);if(!m||(cid&&m.chat!==cid))return;m.deleted=true;(del[m.chat]||=[]).push({...m});emit("delete",m)});persistDel();if(cur)render()}else if(k==="UpdateEditMessage"||k==="UpdateEditChannelMessage"){const x=u.message,m=x&&seen.get(x.id);if(!m)return;if(m.text!==x.message){m.edits.push(m.text);m.text=x.message||"";if(cur&&String(cur.id)===m.chat)render()}}}catch(e){}});
-plugins.forEach(runPlugin)}catch(e){console.error(e);$("#lt").textContent="Ошибка";$("#err").textContent=e?.message||String(e);const rb=$("#lb");rb.hidden=false;rb.textContent="Повторить";rb.className="ready";rb.onclick=()=>location.reload()}
+  let used = -1;
+(async () => {
+  try {
+    // 1. ПРИНУДИТЕЛЬНАЯ ПРОВЕРКА КЛЮЧЕЙ ПЕРЕД ВСЕМ
+    let cfg = null;
+    try { cfg = JSON.parse(ls.get("mg_cfg") || "null"); } catch {}
+    
+    // Если ключей нет или они битые — спрашиваем СТРОГО
+    if (!cfg || !cfg.apiId || !cfg.apiHash) {
+      $("#lt").textContent = "Требуются ключи API";
+      const id = await ask({ em: "🔑", h: "API ID", t: "api_id с my.telegram.org (только цифры).", ph: "12345678" });
+      const hash = await ask({ em: "🔐", h: "API HASH", t: "api_hash с my.telegram.org (буквы и цифры).", ph: "0123456789abcdef0123456789abcdef" });
+      cfg = { apiId: +id, apiHash: hash };
+      ls.set("mg_cfg", JSON.stringify(cfg));
+    }
+
+    // 2. ПОДКЛЮЧЕНИЕ БИБЛИОТЕКИ
+    if (!window.telegram) throw new Error("Не найден telegram.js. Проверьте, что файл лежит рядом.");
+    const { TelegramClient, Api: TG, sessions } = window.telegram;
+    const { StringSession } = sessions;
+    Api = TG;
+
+    // 3. СОЗДАНИЕ КЛИЕНТА
+    client = new TelegramClient(
+      new StringSession(ls.get("mg_session") || ""),
+      cfg.apiId,
+      cfg.apiHash,
+      { connectionRetries: 3, useWSS: true }
+    );
+    
+    await client.connect();
+
+    // 4. ЗАПУСК АВТОРИЗАЦИИ (ТОЛЬКО ПОСЛЕ ВВОДА КЛЮЧЕЙ)
+    await client.start({
+      phoneNumber: () => ask({ em: "☎️", h: "Телефон", t: "Введите номер телефона.", phone: true, ph: "300 123 4567" }),
+      phoneCode: () => ask({ em: "💬", h: "Код", t: "Код отправлен в Telegram или SMS.", ph: "Код" }),
+      password: () => ask({ em: "🔐", h: "Пароль", t: "Аккаунт защищён паролем.", secret: true, ph: "Пароль" }),
+      onError: e => { $("#err").textContent = e.message || String(e); }
+    });
+
+    // 5. УСПЕШНЫЙ ВХОД
+    ls.set("mg_session", client.session.save());
+    me = await client.getMe();
+    
+    $("#app").style.display = "block";
+    $("#login").classList.add("out");
+    setTimeout(() => $("#login").remove(), 500);
+    $("#tsa").replaceChildren(avatar({ id: me.id, title: me.firstName || "Я", entity: me }, 26));
+    
+    apply();
+    go("chats");
+    dialogs = await client.getDialogs({ limit: 80 });
+    renderChats();
+
+    // --- ОБРАБОТЧИКИ СОБЫТИЙ ---
+    const pid = p => !p ? "" : p.className === "PeerUser" ? String(p.userId) : p.className === "PeerChat" ? "-" + p.chatId : "-100" + p.channelId;
+    
+    const fromRaw = async (x, d) => {
+      let sender = "";
+      if (!d.isUser && x.fromId) try { const u = await client.getEntity(x.fromId); sender = u.firstName || u.title || ""; } catch {}
+      return { id: x.id, chat: String(d.id), text: x.message || "", ph: x.media?.className === "MessageMediaPhoto" ? "🖼 Фото" : x.media ? "📎 Вложение" : "", out: !!x.out, date: x.date, sender, edits: [] };
+    };
+
+    client.addEventHandler(async u => {
+      try {
+        const k = u.className;
+        if (k === "UpdateNewMessage" || k === "UpdateNewChannelMessage") {
+          const m = u.message; if (!m || m.className !== "Message") return;
+          let d = dialogs.find(x => String(x.id) === pid(m.peerId));
+          if (!d) { dialogs = await client.getDialogs({ limit: 80 }); d = dialogs.find(x => String(x.id) === pid(m.peerId)); if (!d) return; }
+          const e = await fromRaw(m, d); seen.set(e.id, e); d.message = m; dialogs = [d, ...dialogs.filter(x => x !== d)];
+          if (cur === d) { msgs.push(e); fresh = e; render(); if (!S.noRead && !m.out) client.markAsRead(d.entity).catch(() => {}); }
+          else if (!m.out) d.unreadCount = (d.unreadCount || 0) + 1;
+          renderChats(); emit("message", m, d);
+        } else if (k === "UpdateDeleteMessages" || k === "UpdateDeleteChannelMessages") {
+          const cid = k === "UpdateDeleteChannelMessages" ? "-100" + u.channelId : null;
+          (u.messages || []).forEach(id => { const m = seen.get(id); if (!m || (cid && m.chat !== cid)) return; m.deleted = true; (del[m.chat] ||= []).push({ ...m }); emit("delete", m); });
+          persistDel(); if (cur) render();
+        } else if (k === "UpdateEditMessage" || k === "UpdateEditChannelMessage") {
+          const x = u.message, m = x && seen.get(x.id); if (!m) return;
+          if (m.text !== x.message) { m.edits.push(m.text); m.text = x.message || ""; if (cur && String(cur.id) === m.chat) render(); }
+        }
+      } catch (e) { console.error(e); }
+    });
+
+    plugins.forEach(runPlugin);
+
+  } catch (e) {
+    console.error(e);
+    $("#lt").textContent = "Ошибка подключения";
+    $("#err").textContent = e?.message || String(e);
+    const rb = $("#lb"); 
+    if (rb) { rb.hidden = false; rb.textContent = "Повторить"; rb.className = "ready"; rb.onclick = () => location.reload(); }
+  }
 })();
 </script>
 </body>
