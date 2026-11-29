@@ -134,7 +134,7 @@ input,textarea{font:inherit;color:var(--txt)}
   <div class="fld" id="fl" hidden><span id="pre">+</span><input id="li" autocomplete="off"></div>
   <button id="lb" hidden>Продолжить</button>
   <div id="err"></div>
-  <div id="ver" style="margin-top:auto;color:var(--mute);font-size:12px">MostGramm v5</div>
+  <div id="ver" style="margin-top:auto;color:var(--mute);font-size:12px">MostGramm v6</div>
 </div>
 
 <div id="app">
@@ -384,14 +384,14 @@ let used = -1;
 try {
   let cfg = window.MG_CONFIG || JSON.parse(ls.get("mg_cfg") || "null");
   if (!cfg) { const id = await ask({ em: "🔑", h: "API ключи", t: "api_id с my.telegram.org", ph: "api_id" }); const h = await ask({ em: "🔑", h: "API ключи", t: "api_hash", ph: "api_hash" }); cfg = { apiId: +id, apiHash: h }; ls.set("mg_cfg", JSON.stringify(cfg)); }
-  const SRC = [`https://esm.sh/telegram@${V}`, `https://cdn.jsdelivr.net/npm/telegram@${V}/+esm`, `https://cdn.skypack.dev/telegram@${V}`, `https://esm.sh/telegram@${V}?bundle`, `https://esm.sh/telegram@2.19.10`];
-  const start = (+ls.get("mg_src") || 0) % SRC.length; let tg;
+  const SRC = [`https://cdn.jsdelivr.net/npm/telegram@${V}/+esm`, `https://cdn.skypack.dev/telegram@${V}`, `https://esm.sh/telegram@${V}?bundle`, `https://esm.sh/telegram@2.19.10`, `https://esm.sh/telegram@${V}`];
+  const start = (+ls.get("mg_src2") || 0) % SRC.length; let tg;
   for (let n = 0; n < SRC.length && !tg; n++) {
     const i = (start + n) % SRC.length;
     try { const m = await import(SRC[i]); const t = m.TelegramClient ? m : m.default; if (t?.TelegramClient) { tg = t; used = i; } } catch (e) { console.warn(SRC[i], e); }
   }
   if (!tg) throw new Error("Не удалось загрузить библиотеку Telegram. Проверьте интернет и обновите страницу.");
-  $("#ver").textContent = `MostGramm v5 · источник ${used + 1}/${SRC.length}`;
+  $("#ver").textContent = `MostGramm v6 · источник ${used + 1}/${SRC.length}`;
   Api = tg.Api;
 
   client = new tg.TelegramClient(ls.get("mg_session") || "", cfg.apiId, cfg.apiHash, { connectionRetries: 5 });
@@ -440,8 +440,8 @@ try {
 } catch (e) {
   const msg = e?.message || String(e), tries = +ls.get("mg_tries") || 0;
   console.error(e);
-  if ((e instanceof TypeError || /evaluating|not a function|undefined/.test(msg)) && used >= 0 && tries < 5) {
-    ls.set("mg_tries", String(tries + 1)); ls.set("mg_src", String((used + 1) % 5));
+  if (!e?.errorMessage && used >= 0 && tries < 5) {
+    ls.set("mg_tries", String(tries + 1)); ls.set("mg_src2", String((used + 1) % 5));
     $("#lt").textContent = "Пробуем другой источник библиотеки…"; $("#err").textContent = msg;
     setTimeout(() => location.reload(), 1200);
   } else {
