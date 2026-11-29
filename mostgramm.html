@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>MostGramm</title>
+<script src="config.js"></script>
+<style>
+:root{--fs:15px;--side:#fff;--chat:#d9e4cf;--in:#fff;--out:#eeffde;--txt:#000;--mute:#707579;--line:#e7e8ec;--hover:#f4f4f5;--sel:#3390ec;--prim:#3390ec;--del:#fde8e8}
+[data-theme=dark]{--side:#17212b;--chat:#0e1621;--in:#182533;--out:#2b5278;--txt:#f5f5f5;--mute:#7f91a4;--line:#0e1621;--hover:#202b36;--sel:#2b5278;--prim:#5288c1;--del:#3a2226}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{font:var(--fs)/1.35 -apple-system,"Segoe UI",Roboto,sans-serif;background:var(--side);color:var(--txt);overflow:hidden}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+input,select,textarea{font:inherit;color:var(--txt)}
+:focus-visible{outline:2px solid var(--prim);outline-offset:2px}
+.ic{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;color:var(--mute);flex:none}
+.ic:hover{background:var(--hover)}
+.pb{background:var(--prim);color:#fff;border-radius:10px;padding:10px 18px;font-weight:600}
+.av{width:54px;height:54px;border-radius:50%;flex:none;display:grid;place-items:center;color:#fff;font-weight:600;font-size:20px;background-size:cover;background-position:center}
+/* login */
+#login{height:100%;display:grid;place-items:center;padding:20px;text-align:center}
+#login form{width:min(340px,100%);display:grid;gap:14px;justify-items:center}
+#logo{width:120px;height:120px;border-radius:50%;background:var(--prim);display:grid;place-items:center;color:#fff}
+#login h1{margin:0;font-size:28px}
+#step{color:var(--mute)}
+#li{width:100%;padding:13px 14px;border:1px solid var(--line);border-radius:10px;background:var(--side);text-align:center;font-size:17px}
+#err{color:#e53935;min-height:1.3em;font-size:13px}
+/* app */
+#app{display:none;height:100%;grid-template-columns:min(400px,34vw) 1fr}
+#side{display:flex;flex-direction:column;min-height:0;border-right:1px solid var(--line);min-width:300px}
+#sh{display:flex;gap:6px;align-items:center;padding:8px 10px}
+#q{flex:1;border:0;background:var(--hover);border-radius:22px;padding:10px 16px;min-width:0}
+#chats{overflow:auto;flex:1;padding:0 6px}
+.chat{display:flex;gap:11px;padding:8px 10px;border-radius:12px;cursor:pointer;align-items:center}
+.chat:hover{background:var(--hover)}
+.chat.on{background:var(--sel);color:#fff}
+.chat .av{width:52px;height:52px}
+.cb{flex:1;min-width:0}
+.cb div{display:flex;justify-content:space-between;gap:8px;align-items:center}
+.cb b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cb small,.cb span{color:var(--mute);font-size:.88em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chat.on small,.chat.on span{color:#ffffffcc}
+.cb i{background:var(--prim);color:#fff;border-radius:11px;min-width:22px;text-align:center;font-style:normal;font-size:.8em;padding:1px 6px;flex:none}
+.chat.on i{background:#fff;color:var(--sel)}
+#main{display:flex;flex-direction:column;min-height:0;min-width:0;background:var(--chat);position:relative}
+#top{display:none;align-items:center;gap:10px;padding:6px 14px;background:var(--side);border-bottom:1px solid var(--line)}
+#top .av{width:42px;height:42px;font-size:16px}
+#top b{display:block}#top small{color:var(--mute)}
+#back{display:none}
+#msgs{flex:1;overflow:auto;padding:12px max(12px,calc(50% - 360px));display:none;flex-direction:column;gap:3px}
+.day{text-align:center;margin:8px 0}
+.day span{background:#00000044;color:#fff;border-radius:12px;padding:2px 10px;font-size:.85em}
+.m{align-self:flex-start;max-width:min(480px,82%);background:var(--in);padding:6px 10px 4px;border-radius:14px 14px 14px 4px;white-space:pre-wrap;word-break:break-word;box-shadow:0 1px 1px #0002}
+.m.out{align-self:flex-end;background:var(--out);border-radius:14px 14px 4px 14px}
+.m.del{background:var(--del);border:1px dashed #e57373}
+.who{display:block;font-size:.9em}
+.old{color:var(--mute);font-size:.85em;border-left:2px solid var(--prim);padding-left:6px;margin:3px 0;text-decoration:line-through}
+.t{float:right;margin:6px 0 0 10px;font-size:.72em;color:var(--mute)}
+.compact .m{padding:3px 8px 2px}.compact #msgs{gap:1px}
+#hint{margin:auto;background:#00000044;color:#fff;border-radius:16px;padding:4px 14px;font-size:.9em}
+#send{display:none;align-items:flex-end;gap:8px;padding:8px max(10px,calc(50% - 370px)) calc(8px + env(safe-area-inset-bottom,0px))}
+#send .box{flex:1;background:var(--side);border-radius:22px;display:flex;align-items:flex-end;padding:0 6px}
+#txt{flex:1;border:0;background:none;resize:none;padding:11px 8px;max-height:140px;height:44px;outline:none}
+#sb{width:46px;height:46px;border-radius:50%;background:var(--prim);color:#fff;display:grid;place-items:center;flex:none}
+.has #top,.has #send{display:flex}.has #msgs{display:flex}.has #hint{display:none}
+/* drawer & modal */
+#veil{position:fixed;inset:0;background:#0006;display:none;z-index:20}
+#drawer{position:fixed;top:0;bottom:0;left:0;width:290px;background:var(--side);z-index:21;transform:translateX(-100%);transition:transform .2s;padding:14px 8px;display:flex;flex-direction:column;gap:2px}
+#drawer.on{transform:none}
+#drawer h2{margin:6px 10px 14px;font-size:1.3em}
+.di{display:flex;justify-content:space-between;align-items:center;padding:11px 12px;border-radius:10px;width:100%;text-align:left}
+.di:hover{background:var(--hover)}
+#modal{position:fixed;inset:0;display:none;place-items:center;background:#0006;z-index:30;padding:14px}
+#modal .box{background:var(--side);border-radius:16px;width:min(460px,100%);max-height:90vh;overflow:auto;padding:8px 0 16px}
+#modal h3{margin:16px 20px 4px;color:var(--prim);font-size:.95em}
+.row{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:9px 20px}
+.row small{display:block;color:var(--mute)}
+.sw{position:relative;width:38px;height:22px;flex:none}
+.sw input{opacity:0;position:absolute;inset:0;margin:0;cursor:pointer;z-index:1}
+.sw i{position:absolute;inset:0;border-radius:11px;background:var(--mute);transition:.15s}
+.sw i:after{content:"";position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:#fff;transition:.15s}
+.sw input:checked+i{background:var(--prim)}.sw input:checked+i:after{left:18px}
+.fi{margin:6px 20px;width:calc(100% - 40px)}
+select,#modal input[type=text]{background:var(--hover);border:0;border-radius:8px;padding:7px 10px}
+#toast{position:fixed;bottom:90px;left:50%;transform:translateX(-50%);background:#000c;color:#fff;padding:8px 16px;border-radius:18px;display:none;z-index:50;max-width:90vw}
+@media(max-width:760px){#app{grid-template-columns:1fr}#side{min-width:0}.open #side{display:none}#app:not(.open) #main{display:none}#back{display:grid}}
+</style>
+</head>
+<body>
+
+<div id="login"><form id="lf">
+  <div id="logo"><svg width="64" height="64" viewBox="0 0 24 24"><path fill="currentColor" d="M2 21l21-9L2 3v7l15 2-15 2z"/></svg></div>
+  <h1>MostGramm</h1>
+  <div id="step">Подключаемся…</div>
+  <input id="li" hidden autocomplete="off">
+  <button class="pb" id="lb" hidden>Далее</button>
+  <div id="err"></div>
+</form></div>
+
+<div id="app">
+  <aside id="side">
+    <div id="sh"><button class="ic" id="menu" aria-label="Меню"><svg width="24" height="24" viewBox="0 0 24 24"><path fill="currentColor" d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg></button><input id="q" placeholder="Поиск"></div>
+    <div id="chats"></div>
+  </aside>
+  <main id="main">
+    <div id="top"><button class="ic" id="back" aria-label="Назад">←</button><div class="av" id="tav"></div><div><b id="tt"></b><small id="ts"></small></div><div id="tools" style="margin-left:auto;display:flex;gap:6px"></div></div>
+    <div id="hint">Выберите, кому хотите написать</div>
+    <div id="msgs"></div>
+    <form id="send"><div class="box"><textarea id="txt" placeholder="Написать сообщение…" rows="1"></textarea></div><button id="sb" aria-label="Отправить"><svg width="22" height="22" viewBox="0 0 24 24"><path fill="currentColor" d="M2 21l21-9L2 3v7l15 2-15 2z"/></svg></button></form>
+  </main>
+</div>
+
+<div id="veil"></div>
+<div id="drawer">
+  <h2>MostGramm</h2>
+  <div class="di" id="dg"><span>👻 Режим призрака</span><label class="sw"><input type="checkbox" id="dgc"><i></i></label></div>
+  <div class="di" id="dn"><span>🌙 Ночной режим</span><label class="sw"><input type="checkbox" id="dnc"><i></i></label></div>
+  <button class="di" id="dset">⚙️ Настройки</button>
+  <button class="di" id="dpl">🧩 Плагины</button>
+</div>
+<div id="modal"><div class="box" id="mbox"></div></div>
+<div id="toast"></div>
+
+<script type="module">
+const V = "2.26.16";
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const ls = { get: k => { try { return localStorage.getItem(k) } catch { return null } }, set: (k, v) => { try { localStorage.setItem(k, v) } catch {} }, del: k => { try { localStorage.removeItem(k) } catch {} } };
+const toast = t => { const e = $("#toast"); e.textContent = t; e.style.display = "block"; clearTimeout(toast.t); toast.t = setTimeout(() => e.style.display = "none", 2600); };
+const COL = ["#e17076", "#eda86c", "#a695e7", "#7bc862", "#6ec9cb", "#65aadd", "#ee7aae"];
+const color = s => COL[[...String(s)].reduce((a, c) => a + c.charCodeAt(0), 0) % 7];
+
+// ---------- settings ----------
+const DEF = { theme: "auto", fs: 15, ghost: false, noRead: false, keepDeleted: true, keepEdits: true, hidePreview: false, compact: false };
+const S = { ...DEF, ...JSON.parse(ls.get("mg_s") || "{}") };
+let client, Api, cur = null, dialogs = [], msgs = [], ghostT;
+const seen = new Map();
+const del = JSON.parse(ls.get("mg_del") || "{}");
+
+function apply() {
+  const dark = matchMedia("(prefers-color-scheme:dark)").matches;
+  document.documentElement.dataset.theme = S.theme === "auto" ? (dark ? "dark" : "light") : S.theme;
+  document.documentElement.style.setProperty("--fs", S.fs + "px");
+  document.body.classList.toggle("compact", S.compact);
+  $("#dgc").checked = S.ghost && S.noRead; $("#dnc").checked = document.documentElement.dataset.theme === "dark";
+  clearInterval(ghostT);
+  if (client && S.ghost) { const f = () => client.invoke(new Api.account.UpdateStatus({ offline: true })).catch(() => {}); f(); ghostT = setInterval(f, 15000); }
+  if (cur) head();
+}
+const save = () => { ls.set("mg_s", JSON.stringify(S)); apply(); renderChats(); };
+apply();
+
+// ---------- plugins ----------
+const hooks = { message: [], send: [], chat: [], delete: [] };
+const commands = {};
+const plugins = JSON.parse(ls.get("mg_plugins") || "[]");
+const api = {
+  get client() { return client; }, get chat() { return cur; }, settings: S,
+  on(ev, fn) { (hooks[ev] ||= []).push(fn); },
+  command(n, fn) { commands["/" + n.replace(/^\//, "")] = fn; },
+  button(label, fn) { const b = document.createElement("button"); b.className = "ic"; b.title = label; b.textContent = label.slice(0, 2); b.onclick = () => fn(cur); $("#tools").append(b); return b; },
+  css(t) { const s = document.createElement("style"); s.textContent = t; document.head.append(s); return s; },
+  send: (text, chat = cur) => client.sendMessage(chat.entity, { message: text }),
+  system: t => toast(t), toast
+};
+const runPlugin = p => { try { new Function("api", "plugin", p.code)(api, p); } catch (e) { toast("Плагин " + p.name + ": " + e.message); console.error(e); } };
+const emit = (ev, ...a) => hooks[ev].forEach(f => { try { f(...a) } catch (e) { console.error(e) } });
+const savePl = () => ls.set("mg_plugins", JSON.stringify(plugins));
+function addPlugin(name, code) { const i = plugins.findIndex(p => p.name === name); if (i >= 0) plugins.splice(i, 1); plugins.push({ name, code }); savePl(); toast("Плагин «" + name + "» загружен. Перезагрузите страницу."); settings(); }
+
+// ---------- UI helpers ----------
+const fmt = d => new Date(d * 1000).toLocaleTimeString("ru", { hour: "2-digit", minute: "2-digit" });
+const photos = new Map(); let pq = Promise.resolve();
+function avatar(d, cls) {
+  const el = document.createElement("div"); el.className = "av " + (cls || "");
+  const k = String(d.id), t = d.title || "?";
+  el.style.background = color(t); el.textContent = [...t][0].toUpperCase();
+  const set = u => { el.style.backgroundImage = `url(${u})`; el.textContent = ""; };
+  if (photos.has(k)) { if (photos.get(k)) set(photos.get(k)); }
+  else { photos.set(k, null); pq = pq.then(async () => { try { const b = await client.downloadProfilePhoto(d.entity, { isBig: false }); if (b && b.length) { const u = URL.createObjectURL(new Blob([b])); photos.set(k, u); set(u); renderChats(); } } catch {} }); }
+  return el;
+}
+function renderChats() {
+  const q = $("#q").value.toLowerCase(), box = $("#chats"); box.innerHTML = "";
+  dialogs.filter(d => (d.title || "").toLowerCase().includes(q)).forEach(d => {
+    const el = document.createElement("div"); el.className = "chat" + (cur === d ? " on" : "");
+    const dt = d.message?.date ? new Date(d.message.date * 1000) : null;
+    const tm = dt ? (dt.toDateString() === new Date().toDateString() ? fmt(d.message.date) : dt.toLocaleDateString("ru", { day: "numeric", month: "short" })) : "";
+    const pv = S.hidePreview ? "•••" : (d.message?.message || (d.message?.media ? "📎 Вложение" : ""));
+    el.append(avatar(d));
+    el.insertAdjacentHTML("beforeend", `<div class="cb"><div><b>${esc(d.title || "Без названия")}</b><small>${tm}</small></div><div><span>${esc(pv)}</span>${d.unreadCount ? `<i>${d.unreadCount}</i>` : ""}</div></div>`);
+    el.onclick = () => openChat(d); box.append(el);
+  });
+}
+function head() {
+  $("#tt").textContent = cur.title;
+  $("#ts").textContent = (cur.isUser ? "личный чат" : cur.isChannel && !cur.isGroup ? "канал" : "группа") + (S.ghost ? " · 👻 вы офлайн" : "");
+  const a = $("#tav"); a.replaceWith(Object.assign(avatar(cur, ""), { id: "tav" }));
+}
+function toM(x, d) {
+  return { id: x.id, chat: String(d.id), text: x.message || "", ph: x.photo ? "🖼 Фото" : x.media ? "📎 Вложение" : "", out: !!x.out, date: x.date,
+    sender: d.isUser ? "" : (x.sender?.firstName || x.sender?.title || ""), edits: [] };
+}
+function render(bottom) {
+  const box = $("#msgs"), stick = bottom || box.scrollTop + box.clientHeight >= box.scrollHeight - 80;
+  box.innerHTML = ""; let day = "";
+  msgs.forEach(m => {
+    if (m.deleted && !S.keepDeleted) return;
+    const dd = new Date(m.date * 1000).toLocaleDateString("ru", { day: "numeric", month: "long" });
+    if (dd !== day) { day = dd; box.insertAdjacentHTML("beforeend", `<div class="day"><span>${dd}</span></div>`); }
+    const old = S.keepEdits && m.edits.length ? m.edits.map(e => `<div class="old">${esc(e)}</div>`).join("") : "";
+    box.insertAdjacentHTML("beforeend", `<div class="m${m.out ? " out" : ""}${m.deleted ? " del" : ""}">${m.sender ? `<b class="who" style="color:${color(m.sender)}">${esc(m.sender)}</b>` : ""}${esc(m.text || m.ph)}${old}<span class="t">${m.deleted ? "🗑 удалено · " : ""}${m.edits.length ? "изм. " : ""}${fmt(m.date)}</span></div>`);
+  });
+  if (stick) box.scrollTop = box.scrollHeight;
+}
+const persistDel = () => { Object.keys(del).forEach(k => del[k] = del[k].slice(-300)); ls.set("mg_del", JSON.stringify(del)); };
+
+async function openChat(d) {
+  cur = d; msgs = []; renderChats(); head();
+  $("#app").classList.add("open", "has"); $("#main").classList.add("has"); document.body.classList.add("has");
+  $("#app").classList.add("has");
+  render(true);
+  const list = (await client.getMessages(d.entity, { limit: 60 })).reverse().map(x => toM(x, d));
+  if (cur !== d) return;
+  const ids = new Set(list.map(m => m.id));
+  const gone = (del[d.id] || []).filter(m => !ids.has(m.id)).map(m => ({ ...m, deleted: true, edits: m.edits || [] }));
+  msgs = [...list, ...gone].sort((a, b) => a.date - b.date || a.id - b.id);
+  msgs.forEach(m => seen.set(m.id, m));
+  render(true);
+  if (!S.noRead && d.unreadCount) { client.markAsRead(d.entity).catch(() => {}); d.unreadCount = 0; renderChats(); }
+  emit("chat", d);
+}
+$("#back").onclick = () => { $("#app").classList.remove("open"); };
+$("#q").oninput = renderChats;
+$("#send").onsubmit = async e => {
+  e.preventDefault();
+  let text = $("#txt").value.trim(); if (!text || !cur) return;
+  $("#txt").value = "";
+  const [c, ...rest] = text.split(/\s+/);
+  try {
+    if (commands[c]) return await commands[c](rest.join(" "), cur);
+    for (const f of hooks.send) { const r = await f(text, cur); if (r === false) return; if (typeof r === "string") text = r; }
+    const r = await client.sendMessage(cur.entity, { message: text });
+    const m = { ...toM(r, cur), out: true, text }; msgs.push(m); seen.set(m.id, m); render(true);
+  } catch (err) { toast("Не отправлено: " + err.message); }
+};
+$("#txt").onkeydown = e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("#send").requestSubmit(); } };
+
+// ---------- drawer / settings ----------
+const drawer = on => { $("#drawer").classList.toggle("on", on); $("#veil").style.display = on || $("#modal").style.display === "grid" ? "block" : "none"; };
+const modal = on => { $("#modal").style.display = on ? "grid" : "none"; $("#veil").style.display = "none"; };
+$("#menu").onclick = () => drawer(true);
+$("#veil").onclick = () => drawer(false);
+$("#modal").onclick = e => { if (e.target.id === "modal") modal(false); };
+$("#dgc").onchange = e => { S.ghost = S.noRead = e.target.checked; save(); toast(S.ghost ? "Режим призрака включён" : "Режим призрака выключен"); };
+$("#dnc").onchange = e => { S.theme = e.target.checked ? "dark" : "light"; save(); };
+$("#dset").onclick = () => { drawer(false); settings(); };
+$("#dpl").onclick = () => { drawer(false); settings(); };
+
+function settings() {
+  const T = (k, l, d) => `<div class="row"><div>${l}<small>${d || ""}</small></div><label class="sw"><input type="checkbox" data-k="${k}" ${S[k] ? "checked" : ""}><i></i></label></div>`;
+  $("#mbox").innerHTML = `
+  <h3>Внешний вид</h3>
+  <div class="row"><span>Тема</span><select data-k="theme"><option value="auto">Как в системе</option><option value="light">Светлая</option><option value="dark">Тёмная</option></select></div>
+  <div class="row"><span>Размер текста</span><input type="range" data-k="fs" min="12" max="22" value="${S.fs}"></div>
+  ${T("compact", "Компактные сообщения")}
+  <h3>Режим призрака</h3>
+  ${T("ghost", "Скрывать «в сети»", "Вы остаётесь офлайн, пока приложение открыто")}
+  ${T("noRead", "Не отмечать прочитанным", "Собеседник не увидит, что вы прочли")}
+  ${T("hidePreview", "Скрывать текст в списке чатов")}
+  <h3>Сообщения</h3>
+  ${T("keepDeleted", "Показывать удалённые", "Сохраняются сообщения, которые пришли при открытом приложении или были в открытом чате")}
+  ${T("keepEdits", "Показывать прежний текст после правки")}
+  <h3>Плагины</h3>
+  <div id="pl">${plugins.map((p, i) => `<div class="row"><span>${esc(p.name)}</span><button class="ic" data-rm="${i}" aria-label="Удалить">✕</button></div>`).join("") || '<div class="row"><small>Плагинов пока нет</small></div>'}</div>
+  <input class="fi" type="file" id="pf" accept=".js" multiple>
+  <div class="row"><input type="text" id="pu" placeholder="Ссылка на .js" style="flex:1"><button class="pb" id="pa">Добавить</button></div>
+  <small class="row">Плагин получает полный доступ к аккаунту. Ставьте только проверенные.</small>
+  <h3>Аккаунт</h3>
+  <div class="row"><button class="pb" id="out" style="background:#e53935">Выйти</button></div>`;
+  const box = $("#mbox");
+  box.querySelector("select").value = S.theme;
+  box.oninput = e => { const k = e.target.dataset.k; if (!k) return; S[k] = e.target.type === "checkbox" ? e.target.checked : e.target.type === "range" ? +e.target.value : e.target.value; save(); };
+  box.onclick = async e => {
+    if (e.target.dataset.rm) { plugins.splice(+e.target.dataset.rm, 1); savePl(); settings(); }
+    if (e.target.id === "pa") { const u = $("#pu").value.trim(); if (u) try { addPlugin(u.split("/").pop(), await (await fetch(u)).text()); } catch (er) { toast("Не загрузилось: " + er.message); } }
+    if (e.target.id === "out") { try { await client.invoke(new Api.auth.LogOut()); } catch {} ls.del("mg_session"); location.reload(); }
+  };
+  $("#pf").onchange = async e => { for (const f of e.target.files) addPlugin(f.name, await f.text()); };
+  modal(true);
+}
+
+// ---------- login ----------
+const ask = (label, secret) => new Promise(res => {
+  $("#step").textContent = label; $("#err").textContent = "";
+  const i = $("#li"), b = $("#lb"); i.hidden = b.hidden = false; i.type = secret ? "password" : "text"; i.value = ""; i.focus();
+  $("#lf").onsubmit = e => { e.preventDefault(); const v = i.value.trim(); if (!v) return; i.hidden = b.hidden = true; $("#step").textContent = "Проверяем…"; res(v); };
+});
+
+try {
+  let cfg = window.MG_CONFIG || JSON.parse(ls.get("mg_cfg") || "null");
+  if (!cfg) { const id = await ask("api_id с my.telegram.org"); const h = await ask("api_hash"); cfg = { apiId: +id, apiHash: h }; ls.set("mg_cfg", JSON.stringify(cfg)); }
+  const b = `https://esm.sh/telegram@${V}`;
+  const tg = await import(b); Api = tg.Api;
+  const { StringSession } = await import(b + "/sessions");
+  const { NewMessage } = await import(b + "/events");
+  const { DeletedMessage } = await import(b + "/events/DeletedMessage");
+  const { EditedMessage } = await import(b + "/events/EditedMessage");
+
+  client = new tg.TelegramClient(new StringSession(ls.get("mg_session") || ""), cfg.apiId, cfg.apiHash, { connectionRetries: 5 });
+  await client.start({
+    phoneNumber: () => ask("Введите номер телефона, например +79991234567"),
+    phoneCode: () => ask("Код из Telegram"),
+    password: () => ask("Облачный пароль", true),
+    onError: e => { $("#err").textContent = e.message || String(e); }
+  });
+  ls.set("mg_session", client.session.save());
+  $("#login").style.display = "none"; $("#app").style.display = "grid";
+  apply();
+  dialogs = await client.getDialogs({ limit: 80 }); renderChats();
+
+  client.addEventHandler(async ev => {
+    const m = ev.message, id = String(ev.chatId);
+    const d = dialogs.find(x => String(x.id) === id); if (!d) return;
+    try { await m.getSender(); } catch {}
+    const e = toM(m, d); seen.set(e.id, e);
+    d.message = m; dialogs = [d, ...dialogs.filter(x => x !== d)];
+    if (cur === d) { msgs.push(e); render(); if (!S.noRead && !m.out) client.markAsRead(d.entity).catch(() => {}); }
+    else if (!m.out) d.unreadCount = (d.unreadCount || 0) + 1;
+    renderChats(); emit("message", m, d);
+  }, new NewMessage({}));
+
+  client.addEventHandler(ev => {
+    const cid = ev.chatId ? String(ev.chatId) : null;
+    (ev.deletedIds || []).forEach(id => {
+      const m = seen.get(id); if (!m || (cid && m.chat !== cid)) return;
+      m.deleted = true; (del[m.chat] ||= []).push({ ...m });
+      emit("delete", m);
+    });
+    persistDel(); if (cur) { const t = msgs.find(x => x.deleted); render(); }
+  }, new DeletedMessage({}));
+
+  client.addEventHandler(ev => {
+    const x = ev.message, m = seen.get(x.id); if (!m) return;
+    if (m.text !== x.message) { m.edits.push(m.text); m.text = x.message || ""; if (cur && String(cur.id) === m.chat) render(); }
+  }, new EditedMessage({}));
+
+  plugins.forEach(runPlugin);
+} catch (e) {
+  $("#step").textContent = "Не удалось подключиться";
+  $("#err").textContent = e.message || String(e); console.error(e);
+}
+</script>
+</body>
+</html>
