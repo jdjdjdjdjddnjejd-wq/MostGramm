@@ -9,6 +9,7 @@
 <style>
 :root{--fs:16px;--bg:#f2f2f7;--card:#fff;--txt:#000;--mute:#8e8e93;--sep:#c6c6c8aa;--glass:#ffffffbd;--blue:#3e88f7;--in:#fff;--out:#3e88f7;--press:#e5e5ea;--chat:#d6e2ee;--red:#ff3b30;--ease:cubic-bezier(.2,.9,.25,1);--top:calc(env(safe-area-inset-top,0px) + 66px)}
 [data-theme=dark]{--bg:#000;--card:#1c1c1e;--txt:#fff;--mute:#8d8d93;--sep:#38383a;--glass:#2c2c2ecc;--in:#262628;--press:#2c2c2e;--chat:#0b1118}
+[hidden]{display:none!important}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;margin:0;overscroll-behavior:none}
 body{font:var(--fs)/1.3 -apple-system,"SF Pro Text","Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--txt);overflow:hidden}
@@ -383,9 +384,7 @@ try {
   if (!cfg) { const id = await ask({ em: "🔑", h: "API ключи", t: "api_id с my.telegram.org", ph: "api_id" }); const h = await ask({ em: "🔑", h: "API ключи", t: "api_hash", ph: "api_hash" }); cfg = { apiId: +id, apiHash: h }; ls.set("mg_cfg", JSON.stringify(cfg)); }
   const b = `https://esm.sh/telegram@${V}`;
   const tg = await import(b); Api = tg.Api;
-  const StringSession = tg.sessions.StringSession, NewMessage = tg.events.NewMessage;
-  const DeletedMessage = tg.events.DeletedMessage || (await import(b + "/events/DeletedMessage")).DeletedMessage;
-  const EditedMessage = tg.events.EditedMessage || (await import(b + "/events/EditedMessage")).EditedMessage;
+  const StringSession = tg.sessions.StringSession;
 
   client = new tg.TelegramClient(new StringSession(ls.get("mg_session") || ""), cfg.apiId, cfg.apiHash, { connectionRetries: 5 });
   await client.start({
@@ -401,23 +400,32 @@ try {
   apply(); go("chats");
   dialogs = await client.getDialogs({ limit: 80 }); renderChats();
 
-  client.addEventHandler(async ev => {
-    const m = ev.message, id = String(ev.chatId), d = dialogs.find(x => String(x.id) === id); if (!d) return;
-    try { await m.getSender(); } catch {}
-    const e = toM(m, d); seen.set(e.id, e); d.message = m; dialogs = [d, ...dialogs.filter(x => x !== d)];
-    if (cur === d) { msgs.push(e); fresh = e; render(); if (!S.noRead && !m.out) client.markAsRead(d.entity).catch(() => {}); }
-    else if (!m.out) d.unreadCount = (d.unreadCount || 0) + 1;
-    renderChats(); emit("message", m, d);
-  }, new NewMessage({}));
-  client.addEventHandler(ev => {
-    const cid = ev.chatId ? String(ev.chatId) : null;
-    (ev.deletedIds || []).forEach(id => { const m = seen.get(id); if (!m || (cid && m.chat !== cid)) return; m.deleted = true; (del[m.chat] ||= []).push({ ...m }); emit("delete", m); });
-    persistDel(); if (cur) render();
-  }, new DeletedMessage({}));
-  client.addEventHandler(ev => {
-    const x = ev.message, m = seen.get(x.id); if (!m) return;
-    if (m.text !== x.message) { m.edits.push(m.text); m.text = x.message || ""; if (cur && String(cur.id) === m.chat) render(); }
-  }, new EditedMessage({}));
+  const pid = p => !p ? "" : p.className === "PeerUser" ? String(p.userId) : p.className === "PeerChat" ? "-" + p.chatId : "-100" + p.channelId;
+  const fromRaw = async (x, d) => {
+    let sender = "";
+    if (!d.isUser && x.fromId) try { const u = await client.getEntity(x.fromId); sender = u.firstName || u.title || ""; } catch {}
+    return { id: x.id, chat: String(d.id), text: x.message || "", ph: x.media?.className === "MessageMediaPhoto" ? "🖼 Фото" : x.media ? "📎 Вложение" : "", out: !!x.out, date: x.date, sender, edits: [] };
+  };
+  client.addEventHandler(async u => {
+    try {
+      const k = u.className;
+      if (k === "UpdateNewMessage" || k === "UpdateNewChannelMessage") {
+        const m = u.message; if (!m || m.className !== "Message") return;
+        const d = dialogs.find(x => String(x.id) === pid(m.peerId)); if (!d) return;
+        const e = await fromRaw(m, d); seen.set(e.id, e); d.message = m; dialogs = [d, ...dialogs.filter(x => x !== d)];
+        if (cur === d) { msgs.push(e); fresh = e; render(); if (!S.noRead && !m.out) client.markAsRead(d.entity).catch(() => {}); }
+        else if (!m.out) d.unreadCount = (d.unreadCount || 0) + 1;
+        renderChats(); emit("message", m, d);
+      } else if (k === "UpdateDeleteMessages" || k === "UpdateDeleteChannelMessages") {
+        const cid = k === "UpdateDeleteChannelMessages" ? "-100" + u.channelId : null;
+        (u.messages || []).forEach(id => { const m = seen.get(id); if (!m || (cid && m.chat !== cid)) return; m.deleted = true; (del[m.chat] ||= []).push({ ...m }); emit("delete", m); });
+        persistDel(); if (cur) render();
+      } else if (k === "UpdateEditMessage" || k === "UpdateEditChannelMessage") {
+        const x = u.message, m = x && seen.get(x.id); if (!m) return;
+        if (m.text !== x.message) { m.edits.push(m.text); m.text = x.message || ""; if (cur && String(cur.id) === m.chat) render(); }
+      }
+    } catch (e) { console.error(e); }
+  });
   plugins.forEach(runPlugin);
 } catch (e) {
   $("#lt").textContent = "Не удалось подключиться"; $("#err").textContent = e.message || String(e); console.error(e);
