@@ -134,6 +134,7 @@ input,textarea{font:inherit;color:var(--txt)}
   <div class="fld" id="fl" hidden><span id="pre">+</span><input id="li" autocomplete="off"></div>
   <button id="lb" hidden>Продолжить</button>
   <div id="err"></div>
+  <div id="ver" style="margin-top:auto;color:var(--mute);font-size:12px">MostGramm v5</div>
 </div>
 
 <div id="app">
@@ -379,14 +380,21 @@ const ask = (o) => new Promise(res => {
   b.onclick = go; i.onkeydown = e => { if (e.key === "Enter") go(e); };
 });
 
+let used = -1;
 try {
   let cfg = window.MG_CONFIG || JSON.parse(ls.get("mg_cfg") || "null");
   if (!cfg) { const id = await ask({ em: "🔑", h: "API ключи", t: "api_id с my.telegram.org", ph: "api_id" }); const h = await ask({ em: "🔑", h: "API ключи", t: "api_hash", ph: "api_hash" }); cfg = { apiId: +id, apiHash: h }; ls.set("mg_cfg", JSON.stringify(cfg)); }
-  const b = `https://esm.sh/telegram@${V}`;
-  const tg = await import(b); Api = tg.Api;
-  const StringSession = tg.sessions.StringSession;
+  const SRC = [`https://esm.sh/telegram@${V}`, `https://cdn.jsdelivr.net/npm/telegram@${V}/+esm`, `https://cdn.skypack.dev/telegram@${V}`, `https://esm.sh/telegram@${V}?bundle`, `https://esm.sh/telegram@2.19.10`];
+  const start = (+ls.get("mg_src") || 0) % SRC.length; let tg;
+  for (let n = 0; n < SRC.length && !tg; n++) {
+    const i = (start + n) % SRC.length;
+    try { const m = await import(SRC[i]); const t = m.TelegramClient ? m : m.default; if (t?.TelegramClient) { tg = t; used = i; } } catch (e) { console.warn(SRC[i], e); }
+  }
+  if (!tg) throw new Error("Не удалось загрузить библиотеку Telegram. Проверьте интернет и обновите страницу.");
+  $("#ver").textContent = `MostGramm v5 · источник ${used + 1}/${SRC.length}`;
+  Api = tg.Api;
 
-  client = new tg.TelegramClient(new StringSession(ls.get("mg_session") || ""), cfg.apiId, cfg.apiHash, { connectionRetries: 5 });
+  client = new tg.TelegramClient(ls.get("mg_session") || "", cfg.apiId, cfg.apiHash, { connectionRetries: 5 });
   await client.start({
     phoneNumber: () => ask({ em: "☎️", h: "Телефон", t: "Проверьте код страны и введите свой номер телефона.", phone: true, ph: "000 000 00 00" }),
     phoneCode: () => ask({ em: "💬", h: "Код", t: "Мы отправили код в приложение Telegram на другом вашем устройстве.", ph: "Код" }),
@@ -394,6 +402,7 @@ try {
     onError: e => { $("#err").textContent = e.message || String(e); }
   });
   ls.set("mg_session", client.session.save());
+  ls.set("mg_tries", "0");
   me = await client.getMe();
   $("#app").style.display = "block"; $("#login").classList.add("out"); setTimeout(() => $("#login").remove(), 500);
   $("#tsa").replaceChildren(avatar({ id: me.id, title: me.firstName || "Я", entity: me }, 26));
@@ -411,7 +420,8 @@ try {
       const k = u.className;
       if (k === "UpdateNewMessage" || k === "UpdateNewChannelMessage") {
         const m = u.message; if (!m || m.className !== "Message") return;
-        const d = dialogs.find(x => String(x.id) === pid(m.peerId)); if (!d) return;
+        let d = dialogs.find(x => String(x.id) === pid(m.peerId));
+        if (!d) { dialogs = await client.getDialogs({ limit: 80 }); d = dialogs.find(x => String(x.id) === pid(m.peerId)); if (!d) return; }
         const e = await fromRaw(m, d); seen.set(e.id, e); d.message = m; dialogs = [d, ...dialogs.filter(x => x !== d)];
         if (cur === d) { msgs.push(e); fresh = e; render(); if (!S.noRead && !m.out) client.markAsRead(d.entity).catch(() => {}); }
         else if (!m.out) d.unreadCount = (d.unreadCount || 0) + 1;
@@ -428,7 +438,16 @@ try {
   });
   plugins.forEach(runPlugin);
 } catch (e) {
-  $("#lt").textContent = "Не удалось подключиться"; $("#err").textContent = e.message || String(e); console.error(e);
+  const msg = e?.message || String(e), tries = +ls.get("mg_tries") || 0;
+  console.error(e);
+  if ((e instanceof TypeError || /evaluating|not a function|undefined/.test(msg)) && used >= 0 && tries < 5) {
+    ls.set("mg_tries", String(tries + 1)); ls.set("mg_src", String((used + 1) % 5));
+    $("#lt").textContent = "Пробуем другой источник библиотеки…"; $("#err").textContent = msg;
+    setTimeout(() => location.reload(), 1200);
+  } else {
+    $("#lt").textContent = "Не удалось подключиться"; $("#err").textContent = msg;
+    const rb = $("#lb"); rb.hidden = false; rb.textContent = "Повторить"; rb.className = "ready"; rb.onclick = () => { ls.set("mg_tries", "0"); location.reload(); };
+  }
 }
 </script>
 </body>
